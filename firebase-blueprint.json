@@ -1,0 +1,173 @@
+{
+  "entities": {
+    "CharacterRecord": {
+      "title": "CharacterRecord",
+      "description": "A playable 3D character model published or drafted in the global character library.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "format": {
+          "type": "string",
+          "enum": ["glb", "gltf", "fbx"]
+        },
+        "modelUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^/api/models/[a-zA-Z0-9._\\-]+$"
+        },
+        "thumbnailDataUrl": {
+          "type": "string",
+          "maxLength": 140000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "scaleCorrection": {
+          "type": "number"
+        },
+        "rotationOffsetY": {
+          "type": "number"
+        },
+        "groundOffsetY": {
+          "type": "number"
+        },
+        "hasSkeleton": {
+          "type": "boolean"
+        },
+        "boneCount": {
+          "type": "number"
+        },
+        "hasAnimations": {
+          "type": "boolean"
+        },
+        "animationMode": {
+          "type": "string",
+          "enum": ["clips", "retargeted", "procedural", "incompatible"]
+        },
+        "animationNames": {
+          "type": "array",
+          "description": "Up to 24 animation clip names detected on the model."
+        },
+        "compatibilityStatus": {
+          "type": "string",
+          "enum": ["compatible", "procedural_fallback", "incompatible"]
+        },
+        "compatibilityReport": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "fileSizeBytes": {
+          "type": "number"
+        },
+        "accentColor": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "version": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "format",
+        "modelUrl",
+        "thumbnailDataUrl",
+        "status",
+        "scaleCorrection",
+        "rotationOffsetY",
+        "groundOffsetY",
+        "hasSkeleton",
+        "boneCount",
+        "hasAnimations",
+        "animationMode",
+        "animationNames",
+        "compatibilityStatus",
+        "compatibilityReport",
+        "fileSizeBytes",
+        "accentColor",
+        "authorUid",
+        "version",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Cloud progress for a signed-in player without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "completedMissionIds": {
+          "type": "array"
+        },
+        "selectedCharacterId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "bestScore": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "completedMissionIds",
+        "selectedCharacterId",
+        "bestScore",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/characters/{characterId}": {
+      "schema": {
+        "$ref": "#/entities/CharacterRecord"
+      },
+      "description": "Global character library records; published items are readable by all players, drafts and writes restricted to verified owner admin."
+    },
+    "/playerProfiles/{userId}": {
+      "schema": {
+        "$ref": "#/entities/PlayerProfile"
+      },
+      "description": "Per-player mission and selection progress keyed by Firebase Auth UID."
+    }
+  }
+}

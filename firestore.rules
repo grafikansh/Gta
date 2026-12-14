@@ -1,0 +1,157 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'anilshawshaw24@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCharacter(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'description', 'format', 'modelUrl', 'thumbnailDataUrl',
+        'status', 'scaleCorrection', 'rotationOffsetY', 'groundOffsetY',
+        'hasSkeleton', 'boneCount', 'hasAnimations', 'animationMode',
+        'animationNames', 'compatibilityStatus', 'compatibilityReport',
+        'fileSizeBytes', 'accentColor', 'authorUid', 'version',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'name', 'description', 'format', 'modelUrl', 'thumbnailDataUrl',
+        'status', 'scaleCorrection', 'rotationOffsetY', 'groundOffsetY',
+        'hasSkeleton', 'boneCount', 'hasAnimations', 'animationMode',
+        'animationNames', 'compatibilityStatus', 'compatibilityReport',
+        'fileSizeBytes', 'accentColor', 'authorUid', 'version',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 64
+      && data.description is string && data.description.size() <= 320
+      && data.format in ['glb', 'gltf', 'fbx']
+      && data.modelUrl is string && data.modelUrl.size() >= 1 && data.modelUrl.size() <= 512
+      && data.modelUrl.matches('^/api/models/[a-zA-Z0-9._\\-]+$')
+      && data.thumbnailDataUrl is string && data.thumbnailDataUrl.size() <= 140000
+      && data.status in ['draft', 'published']
+      && data.scaleCorrection is number && data.scaleCorrection > 0 && data.scaleCorrection <= 100
+      && data.rotationOffsetY is number && data.rotationOffsetY >= -6.3 && data.rotationOffsetY <= 6.3
+      && data.groundOffsetY is number && data.groundOffsetY >= -10 && data.groundOffsetY <= 10
+      && data.hasSkeleton is bool
+      && data.boneCount is int && data.boneCount >= 0 && data.boneCount <= 2000
+      && data.hasAnimations is bool
+      && data.animationMode in ['clips', 'retargeted', 'procedural', 'incompatible']
+      && data.animationNames is list && data.animationNames.size() <= 24
+      && (data.animationNames.size() == 0 || (data.animationNames[0] is string && data.animationNames[0].size() <= 64))
+      && data.compatibilityStatus in ['compatible', 'procedural_fallback', 'incompatible']
+      && !(data.compatibilityStatus == 'incompatible' && data.status == 'published')
+      && data.compatibilityReport is string && data.compatibilityReport.size() <= 300
+      && data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 104857600
+      && data.accentColor is string && data.accentColor.size() >= 4 && data.accentColor.size() <= 16
+      && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+      && data.version is int && data.version >= 1 && data.version <= 100000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayerProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'completedMissionIds', 'selectedCharacterId', 'bestScore', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'completedMissionIds', 'selectedCharacterId', 'bestScore', 'updatedAt'
+      ])
+      && data.uid == userId
+      && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+      && data.completedMissionIds is list && data.completedMissionIds.size() <= 32
+      && (data.completedMissionIds.size() == 0 || (data.completedMissionIds[0] is string && data.completedMissionIds[0].size() <= 64))
+      && data.selectedCharacterId is string && data.selectedCharacterId.size() <= 128
+      && data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 100000000
+      && data.updatedAt is timestamp;
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    match /admins/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list, create, update, delete: if false;
+    }
+
+    match /characters/{characterId} {
+      allow get: if isValidId(characterId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(characterId)
+        && isValidCharacter(incoming())
+        && incoming().id == characterId
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(characterId)
+        && isValidCharacter(incoming())
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'description', 'format', 'modelUrl', 'thumbnailDataUrl',
+          'status', 'scaleCorrection', 'rotationOffsetY', 'groundOffsetY',
+          'hasSkeleton', 'boneCount', 'hasAnimations', 'animationMode',
+          'animationNames', 'compatibilityStatus', 'compatibilityReport',
+          'fileSizeBytes', 'accentColor', 'version', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(characterId);
+    }
+
+    match /playerProfiles/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPlayerProfile(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPlayerProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'completedMissionIds', 'selectedCharacterId', 'bestScore', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+  }
+}

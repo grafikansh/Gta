@@ -1,6 +1,8 @@
 {
-  "name": "",
-  "description": "",
+  "name": "Nexus District",
+  "description": "Ultra-lightweight 3D open-world action game for Android mobile browsers with custom GLB/GLTF/FBX character importing, Ben-10 style character switching wheel, missions, combat, and global owner publishing.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
