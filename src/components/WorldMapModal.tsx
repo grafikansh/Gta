@@ -152,21 +152,21 @@ export const WorldMapModal: React.FC<WorldMapModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#06090f]/88 p-3 sm:p-6 pointer-events-auto"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[#06090f]/88 p-2 sm:p-5 safe-inset-hud pointer-events-auto"
       role="dialog"
       aria-label="Open World Map"
     >
-      <div className="w-full max-w-3xl bg-[#0f172a] border border-slate-700 rounded-2xl p-4 sm:p-5 flex flex-col gap-3 max-h-[95vh]">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-lg sm:text-xl font-bold text-white">
+      <div className="w-full max-w-3xl bg-[#0f172a] border border-slate-700 rounded-2xl p-3 sm:p-5 flex flex-col gap-2.5 sm:gap-3 max-h-[95dvh]">
+        <div className="flex items-center justify-between gap-2 shrink-0">
+          <div className="min-w-0">
+            <h2 className="font-display text-base sm:text-xl font-bold text-white truncate">
               NEXUS DISTRICT TACTICAL MAP
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-[11px] sm:text-xs text-slate-400 truncate">
               Tap anywhere on the map to set a navigation marker · Discovered {discoveredDistricts.length}/5 districts
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {hud.waypoint && (
               <button
                 type="button"
@@ -187,8 +187,8 @@ export const WorldMapModal: React.FC<WorldMapModalProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-col md:flex-row gap-4 items-center md:items-stretch overflow-auto">
-          <div className="relative w-full max-w-[460px] aspect-square shrink-0 rounded-xl overflow-hidden border border-slate-700">
+        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 items-center sm:items-stretch overflow-y-auto">
+          <div className="relative w-[min(76vw,64dvh,440px)] h-[min(76vw,64dvh,440px)] aspect-square shrink-0 rounded-xl overflow-hidden border border-slate-700">
             <canvas
               ref={canvasRef}
               onClick={handleCanvasClick}
@@ -221,22 +221,24 @@ export const WorldMapModal: React.FC<WorldMapModalProps> = ({
 
             <div className="space-y-1.5">
               <div className="font-semibold text-slate-200">Quick Landmarks</div>
-              {WORLD_LANDMARKS.map((lm) => (
-                <button
-                  key={lm.id}
-                  type="button"
-                  onClick={() => onSetWaypoint({ x: lm.x, z: lm.z, label: lm.name })}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#162033] hover:bg-slate-800 border border-slate-800 text-left cursor-pointer"
-                >
-                  <span className="flex items-center gap-2 text-slate-200 font-medium">
-                    <MapPin className="w-3.5 h-3.5 text-amber-400" />
-                    {lm.name}
-                  </span>
-                  <span className="text-[11px] text-slate-400 tabular-nums">
-                    {Math.round(Math.hypot(lm.x - hud.playerPos.x, lm.z - hud.playerPos.z))}m
-                  </span>
-                </button>
-              ))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {WORLD_LANDMARKS.map((lm) => (
+                  <button
+                    key={lm.id}
+                    type="button"
+                    onClick={() => onSetWaypoint({ x: lm.x, z: lm.z, label: lm.name })}
+                    className="w-full flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#162033] hover:bg-slate-800 border border-slate-800 text-left cursor-pointer"
+                  >
+                    <span className="flex items-center gap-1.5 text-slate-200 font-medium truncate">
+                      <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span className="truncate">{lm.name}</span>
+                    </span>
+                    <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+                      {Math.round(Math.hypot(lm.x - hud.playerPos.x, lm.z - hud.playerPos.z))}m
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             {hud.waypoint && (

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Crosshair,
   Hand,
+  Maximize2,
   Pause,
   RefreshCw,
   Repeat,
@@ -32,6 +33,7 @@ interface GameHudProps {
   onOpenMap: () => void;
   onPause: () => void;
   onToggleMute: () => void;
+  onToggleFullscreen: () => void;
 }
 
 export const GameHud: React.FC<GameHudProps> = ({
@@ -51,9 +53,9 @@ export const GameHud: React.FC<GameHudProps> = ({
   onOpenMap,
   onPause,
   onToggleMute,
+  onToggleFullscreen,
 }) => {
   const [ghostHp, setGhostHp] = useState(hud.hp);
-  const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [joyKnob, setJoyKnob] = useState({ x: 0, y: 0 });
   const [sprintHeld, setSprintHeld] = useState(false);
 
@@ -64,24 +66,11 @@ export const GameHud: React.FC<GameHudProps> = ({
   const mouseLookDown = useRef(false);
 
   useEffect(() => {
-    const check = () => {
-      const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-      setIsTouchDevice(hasTouch || window.innerWidth < 960);
-    };
-    check();
-    window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
-  }, []);
-
-  useEffect(() => {
     const t = setTimeout(() => setGhostHp(hud.hp), 280);
     return () => clearTimeout(t);
   }, [hud.hp]);
 
-  const showTouchControls =
-    settings.controlLayout === 'always' ||
-    settings.controlLayout === 'compact' ||
-    isTouchDevice;
+  const showTouchControls = true;
 
   const hpPct = Math.max(0, Math.min(100, (hud.hp / hud.maxHp) * 100));
   const ghostPct = Math.max(hpPct, Math.min(100, (ghostHp / hud.maxHp) * 100));
@@ -173,11 +162,11 @@ export const GameHud: React.FC<GameHudProps> = ({
 
   const btnSize =
     settings.controlLayout === 'compact'
-      ? 'w-10 h-10 sm:w-11 sm:h-11'
-      : 'w-10 h-10 sm:w-14 sm:h-14';
+      ? 'w-10 h-10 sm:w-11 sm:h-11 [@media(max-height:460px)]:w-9 [@media(max-height:460px)]:h-9'
+      : 'w-10 h-10 sm:w-13 sm:h-13 [@media(max-height:460px)]:w-10 [@media(max-height:460px)]:h-10';
 
   return (
-    <div className="fixed inset-0 z-10 pointer-events-none select-none overflow-hidden">
+    <div className="fixed inset-0 z-10 pointer-events-none select-none overflow-hidden safe-inset-hud">
       {/* Low-HP / Damage Red Vignette */}
       {showDamageVignette && (
         <div
@@ -323,8 +312,20 @@ export const GameHud: React.FC<GameHudProps> = ({
       </div>
 
       {/* TOP RIGHT: Minimap + Utility Controls */}
-      <div className="fixed top-3 right-3 sm:top-4 sm:right-4 flex flex-col items-end gap-2 pointer-events-none">
+      <div className="fixed top-2.5 right-2.5 sm:top-4 sm:right-4 flex flex-col items-end gap-1.5 sm:gap-2 pointer-events-none">
         <div className="flex items-center gap-1.5 pointer-events-auto">
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onToggleFullscreen();
+            }}
+            aria-label="Toggle landscape fullscreen"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#0b0f17]/88 border border-slate-700/80 flex items-center justify-center text-slate-200 hover:text-white cursor-pointer"
+          >
+            <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          </button>
           <button
             type="button"
             tabIndex={-1}
@@ -333,9 +334,9 @@ export const GameHud: React.FC<GameHudProps> = ({
               onToggleMute();
             }}
             aria-label={settings.muted ? 'Unmute audio' : 'Mute audio'}
-            className="w-9 h-9 rounded-lg bg-[#0b0f17]/88 border border-slate-700/80 flex items-center justify-center text-slate-200 hover:text-white cursor-pointer"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#0b0f17]/88 border border-slate-700/80 flex items-center justify-center text-slate-200 hover:text-white cursor-pointer"
           >
-            {settings.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            {settings.muted ? <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
           </button>
           <button
             type="button"
@@ -345,9 +346,9 @@ export const GameHud: React.FC<GameHudProps> = ({
               onPause();
             }}
             aria-label="Pause game"
-            className="w-9 h-9 rounded-lg bg-[#0b0f17]/88 border border-slate-700/80 flex items-center justify-center text-slate-200 hover:text-white cursor-pointer"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#0b0f17]/88 border border-slate-700/80 flex items-center justify-center text-slate-200 hover:text-white cursor-pointer"
           >
-            <Pause className="w-4 h-4" />
+            <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
         </div>
 
@@ -356,14 +357,14 @@ export const GameHud: React.FC<GameHudProps> = ({
 
       {/* NEARBY PICKUP PROMPT */}
       {hud.nearbyPickupLabel && (
-        <div className="fixed bottom-32 left-1/2 -translate-x-1/2 pointer-events-auto">
+        <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 pointer-events-auto">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onInteract();
             }}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs shadow-lg cursor-pointer"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs shadow-lg cursor-pointer whitespace-nowrap"
           >
             <Hand className="w-4 h-4" />
             <span>Pick Up {hud.nearbyPickupLabel} [E]</span>
@@ -373,7 +374,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
       {/* BOTTOM LEFT: Virtual Joystick + Character Switch Button */}
       <div
-        className="fixed bottom-3 left-3 sm:bottom-6 sm:left-6 flex items-end gap-2 sm:gap-3 pointer-events-auto"
+        className="fixed bottom-2.5 left-2.5 sm:bottom-5 sm:left-5 flex items-end gap-2 sm:gap-3 pointer-events-auto"
         onPointerDown={(e) => e.stopPropagation()}
       >
         {showTouchControls && (
@@ -383,10 +384,10 @@ export const GameHud: React.FC<GameHudProps> = ({
             onPointerUp={handleJoyUp}
             onPointerCancel={handleJoyUp}
             aria-label="Movement joystick"
-            className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-[#0b0f17]/70 border-2 border-slate-600/80 flex items-center justify-center touch-none cursor-grab"
+            className="relative w-24 h-24 md:w-32 md:h-32 [@media(max-height:460px)]:w-24 [@media(max-height:460px)]:h-24 rounded-full bg-[#0b0f17]/70 border-2 border-slate-600/80 flex items-center justify-center touch-none cursor-grab"
           >
             <div
-              className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-emerald-400/85 border-2 border-white shadow-md pointer-events-none"
+              className="w-10 h-10 md:w-12 md:h-12 [@media(max-height:460px)]:w-10 [@media(max-height:460px)]:h-10 rounded-full bg-emerald-400/85 border-2 border-white shadow-md pointer-events-none"
               style={{
                 transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)`,
               }}
@@ -404,7 +405,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             onOpenCharWheel();
           }}
           aria-label="Open character switch wheel"
-          className="flex flex-col items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#0f172a]/92 border-2 border-emerald-400/80 text-emerald-300 hover:bg-emerald-500/20 shadow-lg cursor-pointer"
+          className="flex flex-col items-center justify-center w-12 h-12 sm:w-14 sm:h-14 [@media(max-height:460px)]:w-12 [@media(max-height:460px)]:h-12 rounded-2xl bg-[#0f172a]/92 border-2 border-emerald-400/80 text-emerald-300 hover:bg-emerald-500/20 shadow-lg cursor-pointer"
         >
           <Users className="w-4 h-4 sm:w-5 sm:h-5" />
           <span className="text-[8px] sm:text-[9px] font-bold tracking-wider mt-0.5">SWITCH</span>
@@ -413,7 +414,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
       {/* BOTTOM RIGHT: Mobile Touch Combat & Action Buttons */}
       <div
-        className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 flex flex-col items-end gap-2 sm:gap-2.5 pointer-events-auto"
+        className="fixed bottom-2.5 right-2.5 sm:bottom-5 sm:right-5 flex flex-col items-end gap-1.5 sm:gap-2.5 pointer-events-auto"
         onPointerDown={(e) => e.stopPropagation()}
       >
         {/* Top row: Weapon Switch, Reload, Aim, Sprint */}
@@ -545,7 +546,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               }}
               onPointerCancel={() => onShootEnd()}
               aria-label="Fire weapon"
-              className="w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-red-500 active:bg-red-400 border-4 border-red-200/80 text-white font-display font-bold text-xs shadow-xl flex items-center justify-center touch-none cursor-pointer"
+              className="w-16 h-16 md:w-18 md:h-18 [@media(max-height:460px)]:w-15 [@media(max-height:460px)]:h-15 rounded-full bg-red-500 active:bg-red-400 border-4 border-red-200/80 text-white font-display font-bold text-xs shadow-xl flex items-center justify-center touch-none cursor-pointer"
             >
               FIRE
             </button>

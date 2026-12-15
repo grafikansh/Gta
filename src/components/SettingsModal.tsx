@@ -23,16 +23,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06090f]/86 p-4 pointer-events-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06090f]/86 p-2 sm:p-4 safe-inset-hud pointer-events-auto"
       role="dialog"
       aria-label="Game Settings"
     >
-      <div className="w-full max-w-lg bg-[#0f172a] border border-slate-700 rounded-2xl p-5 flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+      <div className="w-full max-w-2xl bg-[#0f172a] border border-slate-700 rounded-2xl p-3.5 sm:p-5 flex flex-col gap-3 sm:gap-4 max-h-[95dvh] overflow-y-auto">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="font-display text-xl font-bold text-white">SETTINGS</h2>
-            <p className="text-xs text-slate-400">
-              Saved automatically for mobile and Smart TV browsers
+            <h2 className="font-display text-lg sm:text-xl font-bold text-white">SETTINGS</h2>
+            <p className="text-[11px] sm:text-xs text-slate-400">
+              Saved automatically on your phone
             </p>
           </div>
           <button
@@ -48,21 +48,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Graphics Quality */}
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-slate-200 block">
-            Graphics Quality
+            Mobile Graphics Quality
           </label>
           <div className="grid grid-cols-3 gap-2">
             {(
               [
-                ['ultra_light', 'Ultra-Light (TV/Mobile)'],
+                ['ultra_light', 'Ultra-Light (Fastest)'],
                 ['balanced', 'Balanced'],
-                ['high', 'High + Shadows'],
+                ['high', 'High Quality'],
               ] as Array<[GraphicsQuality, string]>
             ).map(([val, label]) => (
               <button
                 key={val}
                 type="button"
                 onClick={() => update('graphicsQuality', val)}
-                className={`px-2.5 py-2 rounded-lg text-xs font-semibold border cursor-pointer ${
+                className={`px-2 py-2 rounded-lg text-[11px] sm:text-xs font-semibold border cursor-pointer ${
                   settings.graphicsQuality === val
                     ? 'bg-emerald-500 text-slate-950 border-emerald-400'
                     : 'bg-[#162033] text-slate-300 border-slate-700 hover:border-slate-500'
@@ -74,60 +74,61 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </div>
 
-        {/* FPS Performance Mode */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-slate-200 block">
-            Performance / FPS Mode
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            {([30, 60] as const).map((fps) => (
-              <button
-                key={fps}
-                type="button"
-                onClick={() => update('fpsCap', fps)}
-                className={`px-3 py-2 rounded-lg text-xs font-semibold border cursor-pointer ${
-                  settings.fpsCap === fps
-                    ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                    : 'bg-[#162033] text-slate-300 border-slate-700'
-                }`}
-              >
-                {fps === 30 ? '30 FPS (Battery & TV)' : '60 FPS (Smooth)'}
-              </button>
-            ))}
+        {/* FPS + Control Layout side by side in landscape */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-200 block">
+              Frame Rate
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {([30, 60] as const).map((fps) => (
+                <button
+                  key={fps}
+                  type="button"
+                  onClick={() => update('fpsCap', fps)}
+                  className={`px-2.5 py-2 rounded-lg text-[11px] sm:text-xs font-semibold border cursor-pointer ${
+                    settings.fpsCap === fps
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                      : 'bg-[#162033] text-slate-300 border-slate-700'
+                  }`}
+                >
+                  {fps === 30 ? '30 FPS (Battery)' : '60 FPS (Smooth)'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-200 block">
+              Touch Button Size
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  ['always', 'Standard'],
+                  ['compact', 'Compact'],
+                ] as Array<[ControlLayout, string]>
+              ).map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => update('controlLayout', val)}
+                  className={`px-2 py-2 rounded-lg text-[11px] sm:text-xs font-semibold border cursor-pointer ${
+                    (settings.controlLayout === 'auto' && val === 'always') ||
+                    settings.controlLayout === val
+                      ? 'bg-sky-400 text-slate-950 border-sky-300'
+                      : 'bg-[#162033] text-slate-300 border-slate-700'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* Control Layout */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-slate-200 block">
-            Touch Control Layout
-          </label>
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                ['auto', 'Auto Detect'],
-                ['always', 'Always Show'],
-                ['compact', 'Compact Buttons'],
-              ] as Array<[ControlLayout, string]>
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => update('controlLayout', val)}
-                className={`px-2.5 py-2 rounded-lg text-xs font-semibold border cursor-pointer ${
-                  settings.controlLayout === val
-                    ? 'bg-sky-400 text-slate-950 border-sky-300'
-                    : 'bg-[#162033] text-slate-300 border-slate-700'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Sliders */}
-        <div className="space-y-3 pt-1">
+        {/* Sliders in 2-column landscape grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <div>
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-200 font-medium">Camera Sensitivity</span>
@@ -204,7 +205,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-bold text-sm cursor-pointer"
+          className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-bold text-sm cursor-pointer shrink-0"
         >
           Done
         </button>

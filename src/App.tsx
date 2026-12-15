@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import {
   auth,
   db,
   handleFirestoreError,
+  isVerifiedOwnerEmail,
   OperationType,
   testFirestoreConnection,
 } from './firebase';
@@ -96,7 +97,10 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
 
-  const allCharacters = [...publishedCharacters, ...BUILTIN_STARTER_CHARACTERS];
+  const allCharacters = useMemo(
+    () => [...publishedCharacters, ...BUILTIN_STARTER_CHARACTERS],
+    [publishedCharacters],
+  );
 
   // Firebase Auth & Connectivity Check + Live Published Character Subscription
   useEffect(() => {
@@ -176,6 +180,8 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('autostart') === '1') {
       engine.setMode('playing');
+    } else if (params.get('studio') === '1') {
+      setAdminOpen(true);
     }
 
     return () => {
@@ -188,7 +194,28 @@ export default function App() {
   // Keep engine synced with live published character list
   useEffect(() => {
     engineRef.current?.setAvailableCharacters(allCharacters);
-  }, [publishedCharacters]);
+  }, [allCharacters]);
+
+  const requestLandscapeFullscreen = useCallback(async (toggle = false) => {
+    try {
+      if (toggle && document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen();
+        return;
+      }
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        await el.requestFullscreen();
+      }
+      const orientation = screen.orientation as ScreenOrientation & {
+        lock?: (o: string) => Promise<void>;
+      };
+      if (orientation && typeof orientation.lock === 'function') {
+        await orientation.lock('landscape');
+      }
+    } catch {
+      // Orientation lock / fullscreen may be blocked in desktop or iframe previews
+    }
+  }, []);
 
   const handleSettingsChange = useCallback((next: GameSettings) => {
     setSettings(next);
@@ -202,8 +229,11 @@ export default function App() {
 
   const handleStartGame = useCallback(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
+    if ('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 1024) {
+      void requestLandscapeFullscreen(false);
+    }
     engineRef.current?.setMode('playing');
-  }, []);
+  }, [requestLandscapeFullscreen]);
 
   // Global keyboard shortcuts for Title start, Character Wheel (C), Map (M), Pause (Esc/P)
   useEffect(() => {
@@ -270,7 +300,7 @@ export default function App() {
   };
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#0b0f17]">
+    <div className="relative w-dvw h-dvh overflow-hidden bg-[#0b0f17]">
       {/* Isolated WebGL Canvas Mount */}
       <div
         ref={mountRef}
@@ -282,6 +312,7 @@ export default function App() {
       {mode === 'title' && (
         <TitleScreen
           publishedCount={allCharacters.length}
+          isOwnerDetected={Boolean(user && isVerifiedOwnerEmail(user.email, user.emailVerified))}
           onStart={handleStartGame}
           onOpenCharacters={() => setWheelOpen(true)}
           onOpenMissions={() => setMissionsOpen(true)}
@@ -313,6 +344,7 @@ export default function App() {
           onOpenMap={() => setMapOpen(true)}
           onPause={() => engineRef.current?.setMode('paused')}
           onToggleMute={() => handleSettingsChange({ ...settings, muted: !settings.muted })}
+          onToggleFullscreen={() => void requestLandscapeFullscreen(true)}
         />
       )}
 

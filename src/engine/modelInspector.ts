@@ -201,6 +201,7 @@ export function instantiateCharacterRig(
       const m = child as THREE.Mesh;
       m.castShadow = castShadows;
       m.receiveShadow = castShadows;
+      m.frustumCulled = false;
       // Ensure independent material instance for hit flashes without affecting template
       if (Array.isArray(m.material)) {
         m.material = m.material.map((mat) => mat.clone());
@@ -209,6 +210,16 @@ export function instantiateCharacterRig(
       }
     }
   });
+
+  // Center custom models horizontally on X/Z so off-origin exports align with player shadow
+  cloned.updateMatrixWorld(true);
+  const preBox = new THREE.Box3().setFromObject(cloned);
+  if (!preBox.isEmpty()) {
+    const center = new THREE.Vector3();
+    preBox.getCenter(center);
+    cloned.position.x -= center.x;
+    cloned.position.z -= center.z;
+  }
 
   modelHolder.add(cloned);
   modelHolder.scale.setScalar(scaleCorrection || template.inspection.recommendedScale);

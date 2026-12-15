@@ -95,7 +95,7 @@ export const MinimapCanvas: React.FC<MinimapCanvasProps> = ({ hud, onExpand }) =
       type="button"
       onClick={onExpand}
       aria-label="Open full map"
-      className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden border-2 border-slate-700/90 bg-[#0f172a] shadow-lg cursor-pointer pointer-events-auto"
+      className="relative w-22 h-22 sm:w-28 sm:h-28 [@media(max-height:460px)]:w-20 [@media(max-height:460px)]:h-20 rounded-xl overflow-hidden border-2 border-slate-700/90 bg-[#0f172a] shadow-lg cursor-pointer pointer-events-auto"
     >
       <canvas ref={canvasRef} width={128} height={128} className="w-full h-full block" />
       <span className="absolute bottom-1 right-1.5 text-[10px] font-semibold text-slate-300 bg-[#0b0f17]/80 px-1 rounded">

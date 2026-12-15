@@ -20,11 +20,11 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#06090f]/86 p-4 pointer-events-auto"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[#06090f]/86 p-2 sm:p-4 safe-inset-hud pointer-events-auto"
       role="dialog"
       aria-label="Missions"
     >
-      <div className="w-full max-w-2xl bg-[#0f172a] border border-slate-700 rounded-2xl p-5 flex flex-col gap-4 max-h-[90vh]">
+      <div className="w-full max-w-2xl bg-[#0f172a] border border-slate-700 rounded-2xl p-3.5 sm:p-5 flex flex-col gap-3 sm:gap-4 max-h-[95dvh]">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-display text-xl font-bold text-white">DISTRICT MISSIONS</h2>
