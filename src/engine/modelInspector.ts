@@ -16,6 +16,7 @@ export interface CharacterAnimationState {
   speed: number; // 0..11 m/s
   isGrounded: boolean;
   isAiming: boolean;
+  isCrouching?: boolean;
   shootRecoil: number; // 0..1
   time: number;
 }
@@ -310,21 +311,23 @@ export function instantiateCharacterRig(
       // Procedural humanoid skeletal retargeting
       const swing = Math.sin(gaitPhase) * 0.65 * speedRatio;
       const breath = Math.sin(state.time * 2.4) * 0.03;
+      const crouchHipBend = state.isCrouching ? 0.42 : 0;
+      const crouchKneeBend = state.isCrouching ? 0.72 : 0;
 
       if (boneMap.spine) {
-        boneMap.spine.rotation.x = restEuler.spine.x + speedRatio * 0.14 + breath;
+        boneMap.spine.rotation.x = restEuler.spine.x + speedRatio * 0.14 + breath + (state.isCrouching ? 0.16 : 0);
       }
       if (boneMap.leftUpLeg) {
-        boneMap.leftUpLeg.rotation.x = restEuler.leftUpLeg.x + (state.isGrounded ? swing : -0.45);
+        boneMap.leftUpLeg.rotation.x = restEuler.leftUpLeg.x + (state.isGrounded ? swing - crouchHipBend : -0.45);
       }
       if (boneMap.rightUpLeg) {
-        boneMap.rightUpLeg.rotation.x = restEuler.rightUpLeg.x + (state.isGrounded ? -swing : 0.25);
+        boneMap.rightUpLeg.rotation.x = restEuler.rightUpLeg.x + (state.isGrounded ? -swing - crouchHipBend : 0.25);
       }
       if (boneMap.leftLeg) {
-        boneMap.leftLeg.rotation.x = restEuler.leftLeg.x + (state.isGrounded ? Math.max(0, -swing) * 0.7 : 0.6);
+        boneMap.leftLeg.rotation.x = restEuler.leftLeg.x + (state.isGrounded ? Math.max(0, -swing) * 0.7 + crouchKneeBend : 0.6);
       }
       if (boneMap.rightLeg) {
-        boneMap.rightLeg.rotation.x = restEuler.rightLeg.x + (state.isGrounded ? Math.max(0, swing) * 0.7 : 0.4);
+        boneMap.rightLeg.rotation.x = restEuler.rightLeg.x + (state.isGrounded ? Math.max(0, swing) * 0.7 + crouchKneeBend : 0.4);
       }
       if (boneMap.leftArm) {
         boneMap.leftArm.rotation.x = restEuler.leftArm.x - swing * 0.85;
@@ -335,24 +338,21 @@ export function instantiateCharacterRig(
       }
     }
 
-    // Subtle squash-and-stretch + recoil + idle/stride bob on root holder
-    const targetScaleY = !state.isGrounded ? 1.07 : 1 + Math.sin(gaitPhase * 2) * 0.02 * speedRatio;
-    const targetScaleXZ = !state.isGrounded ? 0.96 : 1;
-    modelHolder.scale.y = THREE.MathUtils.damp(
-      modelHolder.scale.y,
-      (scaleCorrection || template.inspection.recommendedScale) * targetScaleY,
-      14,
-      dt,
-    );
-    const baseXZ = scaleCorrection || template.inspection.recommendedScale;
-    modelHolder.scale.x = THREE.MathUtils.damp(modelHolder.scale.x, baseXZ * targetScaleXZ, 14, dt);
-    modelHolder.scale.z = THREE.MathUtils.damp(modelHolder.scale.z, baseXZ * targetScaleXZ, 14, dt);
+    // Subtle squash-and-stretch + crouch stance + recoil + idle/stride bob on root holder
+    const crouchScaleY = state.isCrouching && state.isGrounded ? 0.74 : 1;
+    const crouchScaleXZ = state.isCrouching && state.isGrounded ? 1.07 : 1;
+    const targetScaleY = (!state.isGrounded ? 1.07 : 1 + Math.sin(gaitPhase * 2) * 0.02 * speedRatio) * crouchScaleY;
+    const targetScaleXZ = (!state.isGrounded ? 0.96 : 1) * crouchScaleXZ;
+    const baseScale = scaleCorrection || template.inspection.recommendedScale;
+    modelHolder.scale.y = THREE.MathUtils.damp(modelHolder.scale.y, baseScale * targetScaleY, 14, dt);
+    modelHolder.scale.x = THREE.MathUtils.damp(modelHolder.scale.x, baseScale * targetScaleXZ, 14, dt);
+    modelHolder.scale.z = THREE.MathUtils.damp(modelHolder.scale.z, baseScale * targetScaleXZ, 14, dt);
 
     if (!mixer && Object.keys(boneMap).length < 4) {
       // Pure procedural fallback for unrigged static models
       modelHolder.rotation.x = THREE.MathUtils.damp(
         modelHolder.rotation.x,
-        speedRatio * 0.16 - state.shootRecoil * 0.12,
+        speedRatio * 0.16 - state.shootRecoil * 0.12 + (state.isCrouching ? 0.12 : 0),
         12,
         dt,
       );
@@ -363,12 +363,12 @@ export function instantiateCharacterRig(
         dt,
       );
       modelHolder.position.y =
-        groundOffsetY + (state.isGrounded ? Math.abs(Math.sin(gaitPhase)) * 0.09 * speedRatio : 0.06);
+        groundOffsetY * crouchScaleY + (state.isGrounded ? Math.abs(Math.sin(gaitPhase)) * 0.09 * speedRatio : 0.06);
     }
 
     if (!boneMap.rightHand) {
       weaponSocket.position.z = 0.28 - state.shootRecoil * 0.08;
-      weaponSocket.position.y = 1.15 + Math.sin(state.time * 2.5) * 0.015;
+      weaponSocket.position.y = (state.isCrouching ? 0.85 : 1.15) + Math.sin(state.time * 2.5) * 0.015;
     }
   };
 

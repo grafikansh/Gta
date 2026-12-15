@@ -166,10 +166,11 @@ export function getStarterCharacterTemplate(builtinUrl: string): ParsedModelTemp
   visor.position.set(0, 0.16, 0.14);
   head.add(visor);
 
-  // Arms
+  // Arms (+Z is character front, so anatomical right arm is on -X)
   const makeArm = (side: -1 | 1) => {
+    const isRight = side === -1;
     const upper = new THREE.Group();
-    upper.name = side === -1 ? 'LeftArm' : 'RightArm';
+    upper.name = isRight ? 'RightArm' : 'LeftArm';
     upper.position.set(side * 0.32 * variant.bulk, 0.42, 0);
     spine.add(upper);
 
@@ -181,7 +182,7 @@ export function getStarterCharacterTemplate(builtinUrl: string): ParsedModelTemp
     upper.add(upperMesh);
 
     const fore = new THREE.Group();
-    fore.name = side === -1 ? 'LeftForeArm' : 'RightForeArm';
+    fore.name = isRight ? 'RightForeArm' : 'LeftForeArm';
     fore.position.y = -0.28;
     upper.add(fore);
 
@@ -189,7 +190,7 @@ export function getStarterCharacterTemplate(builtinUrl: string): ParsedModelTemp
     foreMesh.position.y = -0.13;
     fore.add(foreMesh);
 
-    if (side === 1) {
+    if (isRight) {
       const hand = new THREE.Group();
       hand.name = 'RightHand';
       hand.position.y = -0.27;
@@ -199,10 +200,11 @@ export function getStarterCharacterTemplate(builtinUrl: string): ParsedModelTemp
   makeArm(-1);
   makeArm(1);
 
-  // Legs
+  // Legs (+Z is character front, so anatomical right leg is on -X)
   const makeLeg = (side: -1 | 1) => {
+    const isRight = side === -1;
     const thigh = new THREE.Group();
-    thigh.name = side === -1 ? 'LeftUpLeg' : 'RightUpLeg';
+    thigh.name = isRight ? 'RightUpLeg' : 'LeftUpLeg';
     thigh.position.set(side * 0.13 * variant.bulk, -0.04, 0);
     hips.add(thigh);
 
@@ -211,7 +213,7 @@ export function getStarterCharacterTemplate(builtinUrl: string): ParsedModelTemp
     thigh.add(thighMesh);
 
     const shin = new THREE.Group();
-    shin.name = side === -1 ? 'LeftLeg' : 'RightLeg';
+    shin.name = isRight ? 'RightLeg' : 'LeftLeg';
     shin.position.y = -0.42;
     thigh.add(shin);
 

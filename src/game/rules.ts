@@ -22,6 +22,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   graphicsQuality: 'ultra_light',
   cameraSensitivity: 1.0,
   joystickSensitivity: 1.0,
+  invertLookY: false,
+  autoFollowCamera: true,
   soundVolume: 0.75,
   musicVolume: 0.45,
   fpsCap: 60,
@@ -523,4 +525,103 @@ export function evaluateModelCompatibility(stats: RawModelStats): ModelInspectio
     recommendedGroundOffsetY,
     recommendedRotationOffsetY: 0,
   };
+}
+
+export interface CameraRigInput {
+  isAiming: boolean;
+  isSprinting: boolean;
+  isCrouching: boolean;
+}
+
+export interface CameraRigTargets {
+  fov: number;
+  distance: number;
+  shoulderOffset: number;
+  pivotHeight: number;
+}
+
+export function computeCameraRigTargets(input: CameraRigInput): CameraRigTargets {
+  if (input.isAiming) {
+    return {
+      fov: 44,
+      distance: 2.65,
+      shoulderOffset: 0.78,
+      pivotHeight: input.isCrouching ? 1.12 : 1.6,
+    };
+  }
+  if (input.isSprinting && !input.isCrouching) {
+    return {
+      fov: 68,
+      distance: 5.5,
+      shoulderOffset: 0.86,
+      pivotHeight: 1.66,
+    };
+  }
+  return {
+    fov: 62,
+    distance: input.isCrouching ? 4.4 : 5.0,
+    shoulderOffset: 0.85,
+    pivotHeight: input.isCrouching ? 1.12 : 1.64,
+  };
+}
+
+export function clampCameraPitch(pitch: number): number {
+  return Math.max(-0.26, Math.min(0.95, pitch));
+}
+
+export function computePlayerMotionParams(opts: {
+  isAiming: boolean;
+  isSprinting: boolean;
+  isCrouching: boolean;
+  baseSpread: number;
+}): { maxSpeed: number; spread: number } {
+  const maxSpeed = opts.isCrouching
+    ? 3.4
+    : opts.isAiming
+      ? 3.9
+      : opts.isSprinting
+        ? 9.2
+        : 6.0;
+  let spread = opts.baseSpread;
+  if (opts.isAiming) spread *= 0.42;
+  if (opts.isCrouching) spread *= 0.65;
+  return { maxSpeed, spread };
+}
+
+/**
+ * Tracks multiple simultaneous touch/pointer inputs independently by pointerId
+ * so joystick, camera drag, fire, aim, crouch, sprint, and jump never block each other.
+ */
+export class MultiTouchActionTracker<T extends string = string> {
+  private activePointers = new Map<number, T>();
+
+  press(pointerId: number, action: T): T[] {
+    this.activePointers.set(pointerId, action);
+    return this.getActiveActions();
+  }
+
+  release(pointerId: number): T | null {
+    const prev = this.activePointers.get(pointerId) ?? null;
+    this.activePointers.delete(pointerId);
+    return prev;
+  }
+
+  hasAction(action: T): boolean {
+    for (const val of this.activePointers.values()) {
+      if (val === action) return true;
+    }
+    return false;
+  }
+
+  getActiveActions(): T[] {
+    return Array.from(new Set(this.activePointers.values()));
+  }
+
+  activeCount(): number {
+    return this.activePointers.size;
+  }
+
+  clear(): void {
+    this.activePointers.clear();
+  }
 }

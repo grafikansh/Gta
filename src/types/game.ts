@@ -7,6 +7,8 @@ export interface GameSettings {
   graphicsQuality: GraphicsQuality;
   cameraSensitivity: number; // 0.3 - 2.5
   joystickSensitivity: number; // 0.5 - 2.0
+  invertLookY: boolean;
+  autoFollowCamera: boolean;
   soundVolume: number; // 0 - 1
   musicVolume: number; // 0 - 1
   fpsCap: 30 | 60;
@@ -151,6 +153,7 @@ export interface HudSnapshot {
   hp: number;
   maxHp: number;
   stamina: number;
+  medkits: number;
   score: number;
   kills: number;
   activeCharacterId: string;
@@ -159,7 +162,10 @@ export interface HudSnapshot {
   ammoInMag: number;
   reserveAmmo: number;
   isReloading: boolean;
+  reloadProgress: number;
   isAiming: boolean;
+  isCrouching: boolean;
+  isSprinting: boolean;
   weapons: WeaponInventorySlot[];
   nearbyPickupLabel: string | null;
   activeMissionId: string | null;

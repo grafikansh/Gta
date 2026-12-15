@@ -4,7 +4,10 @@ import {
   advanceMissionProgress,
   applyWeaponReload,
   calculateWeaponDamage,
+  clampCameraPitch,
+  computeCameraRigTargets,
   computeEnemyPolicy,
+  computePlayerMotionParams,
   resolveCircleAABBCollision,
 } from '../game/rules';
 import {
@@ -147,6 +150,7 @@ export class GameEngine {
   private hp = 100;
   private maxHp = 100;
   private stamina = 100;
+  private medkits = 1;
   private score = 0;
   private kills = 0;
   private hitstopTimer = 0;
@@ -159,9 +163,18 @@ export class GameEngine {
 
   // Camera state
   private camYaw = 0;
-  private camPitch = 0.24;
-  private camPos = new THREE.Vector3(0, 4, 24);
-  private camLook = new THREE.Vector3(0, 1.3, 18);
+  private camPitch = 0.22;
+  private targetCamYaw = 0;
+  private targetCamPitch = 0.22;
+  private camVelYaw = 0;
+  private camVelPitch = 0;
+  private manualCameraCooldown = 0;
+  private camCurrentDist = 5.0;
+  private camCurrentShoulder = 0.85;
+  private camCurrentPivotY = 1.64;
+  private camInitialized = false;
+  private camPos = new THREE.Vector3(0.85, 3.3, 23);
+  private camLook = new THREE.Vector3(0.85, 1.2, 4);
   private raycaster = new THREE.Raycaster();
 
   // Weapons
@@ -176,6 +189,7 @@ export class GameEngine {
   private reloadTimer = 0;
   private isReloading = false;
   private isAiming = false;
+  private isCrouching = false;
 
   // Input state
   private keys = new Set<string>();
@@ -223,6 +237,7 @@ export class GameEngine {
     this.renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl && this.settings.graphicsQuality !== 'ultra_light',
       powerPreference: 'high-performance',
+      preserveDrawingBuffer: isSoftwareGl,
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -377,6 +392,7 @@ export class GameEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.renderer.render(this.scene, this.camera);
   };
 
   private onBlur = () => {
@@ -406,6 +422,8 @@ export class GameEngine {
         if (code === 'Space') this.triggerJump();
         if (code === 'KeyR') this.triggerReload();
         if (code === 'KeyE') this.triggerInteract();
+        if (code === 'KeyV' || code === 'ControlLeft') this.toggleCrouch();
+        if (code === 'KeyQ' || code === 'KeyH') this.useMedkit();
         if (code === 'Tab' || code === 'Digit1' || code === 'Digit2' || code === 'Digit3' || code === 'Digit4') {
           e.preventDefault();
           if (code === 'Tab') this.cycleWeapon();
@@ -449,16 +467,28 @@ export class GameEngine {
   }
 
   public setMode(mode: GameStateMode) {
+    const prevMode = this.mode;
     this.mode = mode;
     document.body.dataset.state = mode;
     this.keys.clear();
     this.mouseShooting = false;
     this.touchShooting = false;
-    this.isAiming = false;
+    this.sprinting = false;
+    this.joyX = 0;
+    this.joyY = 0;
     soundEngine.setPaused(mode !== 'playing');
-    if (mode === 'playing') {
-      // Snap camera cleanly behind player on start
-      this.camYaw = this.playerYaw;
+    if (mode === 'playing' && prevMode === 'title') {
+      // Snap gameplay camera cleanly behind player on game start
+      const behindYaw = this.playerYaw - Math.PI;
+      this.targetCamYaw = behindYaw;
+      this.camYaw = behindYaw;
+      this.targetCamPitch = 0.22;
+      this.camPitch = 0.22;
+      this.camVelYaw = 0;
+      this.camVelPitch = 0;
+      this.camInitialized = false;
+      this.updateCamera(0.016);
+      this.renderer.render(this.scene, this.camera);
     }
     this.callbacks.onGameStateChange(mode);
   }
@@ -474,9 +504,29 @@ export class GameEngine {
   }
 
   public addCameraLookDelta(dx: number, dy: number) {
-    const sens = 0.0042 * this.settings.cameraSensitivity;
-    this.camYaw -= dx * sens;
-    this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * sens, -0.18, 0.92);
+    const sens = 0.0046 * this.settings.cameraSensitivity;
+    const ySign = this.settings.invertLookY ? -1 : 1;
+    const dYaw = -dx * sens;
+    const dPitch = dy * sens * ySign;
+    this.targetCamYaw += dYaw;
+    this.targetCamPitch = clampCameraPitch(this.targetCamPitch + dPitch);
+    // Gentle flick angular momentum (clamped) + suppress auto-follow briefly
+    this.camVelYaw = THREE.MathUtils.clamp(dYaw * 24, -4.5, 4.5);
+    this.camVelPitch = THREE.MathUtils.clamp(dPitch * 24, -2.5, 2.5);
+    this.manualCameraCooldown = 1.25;
+  }
+
+  public recenterCamera() {
+    if (this.mode !== 'playing') return;
+    let target = this.playerYaw - Math.PI;
+    // Shortest angular path relative to current targetCamYaw
+    let diff = target - this.targetCamYaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    this.targetCamYaw += diff;
+    this.targetCamPitch = 0.22;
+    this.camVelYaw = 0;
+    this.camVelPitch = 0;
   }
 
   public setTouchShoot(active: boolean) {
@@ -489,14 +539,49 @@ export class GameEngine {
 
   public setAiming(active: boolean) {
     this.isAiming = active;
+    this.emitHud();
   }
 
   public setSprinting(active: boolean) {
     this.sprinting = active;
+    if (active && this.isCrouching) {
+      this.isCrouching = false;
+    }
+  }
+
+  public setCrouching(active: boolean) {
+    this.isCrouching = active;
+    if (active) this.sprinting = false;
+    this.emitHud();
+  }
+
+  public toggleCrouch() {
+    this.setCrouching(!this.isCrouching);
+  }
+
+  public useMedkit() {
+    if (this.mode !== 'playing') return;
+    if (this.medkits <= 0) {
+      this.showNotification('No medkits carried — find green cross boxes', 'warn');
+      this.emitHud();
+      return;
+    }
+    if (this.hp >= this.maxHp) {
+      this.showNotification('Health already full', 'info');
+      this.emitHud();
+      return;
+    }
+    this.medkits -= 1;
+    this.hp = Math.min(this.maxHp, this.hp + 45);
+    soundEngine.playPickup('medkit');
+    this.spawnBurst(this.px, this.py + 1.0, this.pz, '#22c55e', 10);
+    this.showNotification(`Medkit used (+45 HP · ${this.medkits} left)`, 'success');
+    this.emitHud();
   }
 
   public triggerJump() {
     if (this.mode !== 'playing') return;
+    if (this.isCrouching) this.isCrouching = false;
     this.jumpBufferTimer = 0.12;
   }
 
@@ -546,9 +631,14 @@ export class GameEngine {
     p.respawnTimer = 24;
 
     if (p.spawn.kind === 'medkit') {
-      this.hp = Math.min(this.maxHp, this.hp + 45);
+      if (this.hp < 85 || this.medkits >= 3) {
+        this.hp = Math.min(this.maxHp, this.hp + 45);
+        this.showNotification('Medkit collected (+45 HP)', 'success');
+      } else {
+        this.medkits = Math.min(3, this.medkits + 1);
+        this.showNotification(`Medkit stored (${this.medkits}/3)`, 'success');
+      }
       soundEngine.playPickup('medkit');
-      this.showNotification('Medkit collected (+45 HP)', 'success');
     } else if (p.spawn.weaponId) {
       const wId = p.spawn.weaponId;
       const slot = this.weapons.find((w) => w.id === wId);
@@ -605,13 +695,21 @@ export class GameEngine {
     this.pz = PLAYER_SPAWN.z;
     this.vy = 0;
     this.playerYaw = PLAYER_SPAWN.yaw;
-    this.camYaw = PLAYER_SPAWN.yaw;
-    this.camPitch = 0.24;
+    this.camYaw = PLAYER_SPAWN.yaw - Math.PI;
+    this.targetCamYaw = PLAYER_SPAWN.yaw - Math.PI;
+    this.camPitch = 0.22;
+    this.targetCamPitch = 0.22;
+    this.camVelYaw = 0;
+    this.camVelPitch = 0;
+    this.camInitialized = false;
     this.hp = this.maxHp;
     this.stamina = 100;
+    this.medkits = 1;
     this.score = 0;
     this.kills = 0;
     this.isReloading = false;
+    this.isAiming = false;
+    this.isCrouching = false;
     this.weapons = [
       { id: 'pulse_pistol', ammoInMag: 12, reserveAmmo: 96, unlocked: true },
       { id: 'tactical_smg', ammoInMag: 30, reserveAmmo: 90, unlocked: false },
@@ -855,14 +953,20 @@ export class GameEngine {
     _rayOrigin.copy(this.camera.position);
     this.camera.getWorldDirection(_rayDir);
 
-    const muzzleWorld = _v2.set(this.px, this.py + 1.32, this.pz);
+    const muzzleWorld = _v2.set(this.px, this.py + (this.isCrouching ? 0.96 : 1.32), this.pz);
     const enemyMeshes = this.enemies.filter((e) => !e.dead).map((e) => e.rig.root);
+    const motionParams = computePlayerMotionParams({
+      isAiming: this.isAiming,
+      isSprinting: this.sprinting,
+      isCrouching: this.isCrouching,
+      baseSpread: def.spread,
+    });
 
     let hitEnemyAny = false;
     let killedAny = false;
 
     for (let p = 0; p < def.pellets; p++) {
-      const spreadScale = this.isAiming ? def.spread * 0.45 : def.spread;
+      const spreadScale = motionParams.spread;
       _v1.copy(_rayDir);
       _v1.x += (Math.random() - 0.5) * spreadScale;
       _v1.y += (Math.random() - 0.5) * spreadScale;
@@ -1099,10 +1203,12 @@ export class GameEngine {
       moveForward /= inputLen;
     }
 
+    const joyEdgeSprint = Math.hypot(this.joyX, this.joyY) > 0.9;
     const wantSprint =
-      (this.sprinting || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) &&
+      (this.sprinting || joyEdgeSprint || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) &&
       inputLen > 0.25 &&
       !this.isAiming &&
+      !this.isCrouching &&
       this.stamina > 2;
 
     if (wantSprint) {
@@ -1111,8 +1217,20 @@ export class GameEngine {
       this.stamina = Math.min(100, this.stamina + dt * 16);
     }
 
-    const maxSpeed = this.isAiming ? 3.8 : wantSprint ? 9.2 : 6.0;
+    const { maxSpeed } = computePlayerMotionParams({
+      isAiming: this.isAiming,
+      isSprinting: wantSprint,
+      isCrouching: this.isCrouching,
+      baseSpread: 0,
+    });
     const targetSpeed = Math.min(1, inputLen) * maxSpeed;
+
+    // Gentle GTA-style auto-follow camera when strafing without manual camera swipe
+    if (this.manualCameraCooldown > 0) {
+      this.manualCameraCooldown = Math.max(0, this.manualCameraCooldown - dt);
+    } else if (this.settings.autoFollowCamera && !this.isAiming && Math.abs(moveRight) > 0.25) {
+      this.targetCamYaw -= moveRight * 0.48 * dt;
+    }
 
     // Camera-relative horizontal basis
     const forwardX = -Math.sin(this.camYaw);
@@ -1196,6 +1314,7 @@ export class GameEngine {
       speed: targetSpeed,
       isGrounded: this.isGrounded,
       isAiming: this.isAiming,
+      isCrouching: this.isCrouching,
       shootRecoil: this.shootRecoil,
       time: this.elapsed,
     });
@@ -1368,56 +1487,111 @@ export class GameEngine {
   }
 
   private updateCamera(dt: number) {
-    const targetFov = this.isAiming ? 46 : 62;
-    if (Math.abs(this.camera.fov - targetFov) > 0.1) {
-      this.camera.fov = THREE.MathUtils.damp(this.camera.fov, targetFov, 14, dt);
+    // 1. Subtle flick inertia + silky exponential angular smoothing
+    if (Math.abs(this.camVelYaw) > 0.005 || Math.abs(this.camVelPitch) > 0.005) {
+      this.targetCamYaw += this.camVelYaw * dt * 0.12;
+      this.targetCamPitch = clampCameraPitch(this.targetCamPitch + this.camVelPitch * dt * 0.1);
+      const decay = Math.exp(-16 * dt);
+      this.camVelYaw *= decay;
+      this.camVelPitch *= decay;
+    }
+
+    this.camYaw = THREE.MathUtils.damp(this.camYaw, this.targetCamYaw, 34, dt);
+    this.camPitch = THREE.MathUtils.damp(this.camPitch, this.targetCamPitch, 34, dt);
+
+    // 2. Dynamic FOV, distance, shoulder offset, and crouch height
+    const movingFast =
+      (this.sprinting || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) &&
+      !this.isAiming &&
+      !this.isCrouching &&
+      (Math.hypot(this.joyX, this.joyY) > 0.25 ||
+        this.keys.has('KeyW') ||
+        this.keys.has('KeyA') ||
+        this.keys.has('KeyS') ||
+        this.keys.has('KeyD'));
+
+    const rig = computeCameraRigTargets({
+      isAiming: this.isAiming,
+      isSprinting: movingFast,
+      isCrouching: this.isCrouching,
+    });
+
+    if (Math.abs(this.camera.fov - rig.fov) > 0.08) {
+      this.camera.fov = THREE.MathUtils.damp(this.camera.fov, rig.fov, 13, dt);
       this.camera.updateProjectionMatrix();
     }
 
-    const camDist = this.isAiming ? 3.0 : 5.4;
-    const shoulderOffset = this.isAiming ? 0.85 : 0.92;
-    const anchorY = this.py + 1.72;
+    this.camCurrentShoulder = THREE.MathUtils.damp(this.camCurrentShoulder, rig.shoulderOffset, 12, dt);
+    this.camCurrentPivotY = THREE.MathUtils.damp(this.camCurrentPivotY, rig.pivotHeight, 12, dt);
 
+    // 3. Shoulder-safe anchor raycast so shoulder never clips through buildings
+    const chestY = this.py + this.camCurrentPivotY;
     const rightX = Math.cos(this.camYaw);
     const rightZ = -Math.sin(this.camYaw);
 
-    const anchorX = this.px + rightX * shoulderOffset;
-    const anchorZ = this.pz + rightZ * shoulderOffset;
-
-    const horizDist = Math.cos(this.camPitch) * camDist;
-    const desiredX = anchorX + Math.sin(this.camYaw) * horizDist;
-    const desiredY = anchorY + Math.sin(this.camPitch) * camDist + 0.45;
-    const desiredZ = anchorZ + Math.cos(this.camYaw) * horizDist;
-
-    // Wall pull-in raycast so camera never clips inside buildings
-    _rayOrigin.set(anchorX, anchorY, anchorZ);
-    _v1.set(desiredX, desiredY, desiredZ).sub(_rayOrigin);
-    const len = _v1.length() || 1;
-    _rayDir.copy(_v1).divideScalar(len);
+    _rayOrigin.set(this.px, chestY, this.pz);
+    _rayDir.set(rightX, 0, rightZ);
     this.raycaster.set(_rayOrigin, _rayDir);
-    this.raycaster.far = len;
-    const hits = this.raycaster.intersectObjects(this.world.collidableMeshes, false);
-    const safeDist = hits.length > 0 ? Math.max(1.1, hits[0].distance - 0.35) : len;
+    this.raycaster.far = this.camCurrentShoulder + 0.2;
+    const shoulderHits = this.raycaster.intersectObjects(this.world.collidableMeshes, false);
+    const safeShoulder =
+      shoulderHits.length > 0
+        ? Math.max(0.15, shoulderHits[0].distance - 0.22)
+        : this.camCurrentShoulder;
 
-    _v2.copy(_rayOrigin).addScaledVector(_rayDir, safeDist);
-    const damp = 1 - Math.exp(-16 * dt);
-    this.camPos.lerp(_v2, damp);
+    const anchorX = this.px + rightX * safeShoulder;
+    const anchorY = chestY;
+    const anchorZ = this.pz + rightZ * safeShoulder;
 
-    // Trauma camera shake
+    // 4. Collinear forward look direction -> exact crosshair alignment at all pitch angles
+    const cosPitch = Math.cos(this.camPitch);
+    const forwardX = -Math.sin(this.camYaw) * cosPitch;
+    const forwardY = -Math.sin(this.camPitch);
+    const forwardZ = -Math.cos(this.camYaw) * cosPitch;
+
+    // 5. Two-rate wall pull-in (instant pull-in when blocked, smooth ease-out when clear)
+    _rayOrigin.set(anchorX, anchorY, anchorZ);
+    _rayDir.set(-forwardX, -forwardY, -forwardZ);
+    this.raycaster.set(_rayOrigin, _rayDir);
+    this.raycaster.far = rig.distance + 0.35;
+    const wallHits = this.raycaster.intersectObjects(this.world.collidableMeshes, false);
+    const targetDist =
+      wallHits.length > 0 ? Math.max(0.95, wallHits[0].distance - 0.35) : rig.distance;
+
+    const distLambda = targetDist < this.camCurrentDist ? 30 : 10;
+    this.camCurrentDist = THREE.MathUtils.damp(this.camCurrentDist, targetDist, distLambda, dt);
+
+    const desiredX = anchorX - forwardX * this.camCurrentDist;
+    const desiredY = Math.max(0.45, anchorY - forwardY * this.camCurrentDist);
+    const desiredZ = anchorZ - forwardZ * this.camCurrentDist;
+
+    if (!this.camInitialized) {
+      this.camPos.set(desiredX, desiredY, desiredZ);
+      this.camLook.set(
+        anchorX + forwardX * 24,
+        anchorY + forwardY * 24,
+        anchorZ + forwardZ * 24,
+      );
+      this.camInitialized = true;
+    } else {
+      const posDamp = 1 - Math.exp(-26 * dt);
+      this.camPos.lerp(_v2.set(desiredX, desiredY, desiredZ), posDamp);
+      this.camLook.set(
+        anchorX + forwardX * 24,
+        anchorY + forwardY * 24,
+        anchorZ + forwardZ * 24,
+      );
+    }
+
+    // 6. Trauma camera shake
     this.trauma = Math.max(0, this.trauma - dt * 1.9);
-    const shake = this.trauma * this.trauma * 0.28;
+    const shake = this.trauma * this.trauma * 0.24;
 
     this.camera.position.set(
       this.camPos.x + (Math.random() - 0.5) * shake,
-      Math.max(0.55, this.camPos.y + (Math.random() - 0.5) * shake),
+      Math.max(0.45, this.camPos.y + (Math.random() - 0.5) * shake),
       this.camPos.z + (Math.random() - 0.5) * shake,
     );
-
-    // Look ahead of shoulder toward crosshair target
-    const lookX = anchorX - Math.sin(this.camYaw) * 14;
-    const lookY = anchorY - Math.sin(this.camPitch) * 7 + 0.1;
-    const lookZ = anchorZ - Math.cos(this.camYaw) * 14;
-    this.camLook.lerp(_v3.set(lookX, lookY, lookZ), damp);
     this.camera.lookAt(this.camLook);
   }
 
@@ -1515,10 +1689,17 @@ export class GameEngine {
       activeObjectiveText = `${nextObj.label} (${cur}/${nextObj.targetCount})`;
     }
 
+    const activeDef = WEAPONS[this.activeWeaponId];
+    const reloadProgress =
+      this.isReloading && activeDef.reloadTimeSec > 0
+        ? Math.max(0, Math.min(1, 1 - this.reloadTimer / activeDef.reloadTimeSec))
+        : 0;
+
     this.callbacks.onHudUpdate({
       hp: Math.round(this.hp),
       maxHp: this.maxHp,
       stamina: Math.round(this.stamina),
+      medkits: this.medkits,
       score: this.score,
       kills: this.kills,
       activeCharacterId: this.activeCharacter.id,
@@ -1527,7 +1708,11 @@ export class GameEngine {
       ammoInMag: activeSlot.ammoInMag,
       reserveAmmo: activeSlot.reserveAmmo,
       isReloading: this.isReloading,
+      reloadProgress,
       isAiming: this.isAiming,
+      isCrouching: this.isCrouching,
+      isSprinting:
+        this.sprinting || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
       weapons: this.weapons.map((w) => ({ ...w })),
       nearbyPickupLabel,
       activeMissionId: activeMission?.id || null,

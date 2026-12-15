@@ -27,27 +27,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       role="dialog"
       aria-label="Game Settings"
     >
-      <div className="w-full max-w-2xl bg-[#0f172a] border border-slate-700 rounded-2xl p-3.5 sm:p-5 flex flex-col gap-3 sm:gap-4 max-h-[95dvh] overflow-y-auto">
+      <div className="w-full max-w-2xl bg-[#0f172a] border border-slate-700 rounded-2xl p-3 sm:p-4 flex flex-col gap-2 sm:gap-3 max-h-[95dvh] overflow-y-auto">
         <div className="flex items-center justify-between">
-          <div>
-            <h2 className="font-display text-lg sm:text-xl font-bold text-white">SETTINGS</h2>
-            <p className="text-[11px] sm:text-xs text-slate-400">
-              Saved automatically on your phone
-            </p>
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="font-display text-base sm:text-lg font-bold text-white">SETTINGS</h2>
+            <p className="text-[11px] text-slate-400">Saved automatically on your phone</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
         </div>
 
         {/* Graphics Quality */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-slate-200 block">
+        <div className="space-y-1">
+          <label className="text-[11px] sm:text-xs font-semibold text-slate-200 block">
             Mobile Graphics Quality
           </label>
           <div className="grid grid-cols-3 gap-2">
@@ -62,7 +60,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 key={val}
                 type="button"
                 onClick={() => update('graphicsQuality', val)}
-                className={`px-2 py-2 rounded-lg text-[11px] sm:text-xs font-semibold border cursor-pointer ${
+                className={`px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold border cursor-pointer ${
                   settings.graphicsQuality === val
                     ? 'bg-emerald-500 text-slate-950 border-emerald-400'
                     : 'bg-[#162033] text-slate-300 border-slate-700 hover:border-slate-500'
@@ -75,18 +73,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* FPS + Control Layout side by side in landscape */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-200 block">
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="space-y-1">
+            <label className="text-[11px] sm:text-xs font-semibold text-slate-200 block">
               Frame Rate
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-1.5">
               {([30, 60] as const).map((fps) => (
                 <button
                   key={fps}
                   type="button"
                   onClick={() => update('fpsCap', fps)}
-                  className={`px-2.5 py-2 rounded-lg text-[11px] sm:text-xs font-semibold border cursor-pointer ${
+                  className={`px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold border cursor-pointer ${
                     settings.fpsCap === fps
                       ? 'bg-emerald-500 text-slate-950 border-emerald-400'
                       : 'bg-[#162033] text-slate-300 border-slate-700'
@@ -98,11 +96,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-200 block">
+          <div className="space-y-1">
+            <label className="text-[11px] sm:text-xs font-semibold text-slate-200 block">
               Touch Button Size
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
                   ['always', 'Standard'],
@@ -113,7 +111,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   key={val}
                   type="button"
                   onClick={() => update('controlLayout', val)}
-                  className={`px-2 py-2 rounded-lg text-[11px] sm:text-xs font-semibold border cursor-pointer ${
+                  className={`px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold border cursor-pointer ${
                     (settings.controlLayout === 'auto' && val === 'always') ||
                     settings.controlLayout === val
                       ? 'bg-sky-400 text-slate-950 border-sky-300'
@@ -128,9 +126,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Sliders in 2-column landscape grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
           <div>
-            <div className="flex justify-between text-xs mb-1">
+            <div className="flex justify-between text-[11px] sm:text-xs mb-0.5">
               <span className="text-slate-200 font-medium">Camera Sensitivity</span>
               <span className="font-mono-tabular text-emerald-400">
                 {settings.cameraSensitivity.toFixed(1)}x
@@ -148,7 +146,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           <div>
-            <div className="flex justify-between text-xs mb-1">
+            <div className="flex justify-between text-[11px] sm:text-xs mb-0.5">
               <span className="text-slate-200 font-medium">Joystick Sensitivity</span>
               <span className="font-mono-tabular text-emerald-400">
                 {settings.joystickSensitivity.toFixed(1)}x
@@ -166,7 +164,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           <div>
-            <div className="flex justify-between text-xs mb-1">
+            <div className="flex justify-between text-[11px] sm:text-xs mb-0.5">
               <span className="text-slate-200 font-medium">Sound Effects Volume</span>
               <span className="font-mono-tabular text-emerald-400">
                 {Math.round(settings.soundVolume * 100)}%
@@ -184,7 +182,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           <div>
-            <div className="flex justify-between text-xs mb-1">
+            <div className="flex justify-between text-[11px] sm:text-xs mb-0.5">
               <span className="text-slate-200 font-medium">Ambient Music Volume</span>
               <span className="font-mono-tabular text-emerald-400">
                 {Math.round(settings.musicVolume * 100)}%
@@ -202,13 +200,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-bold text-sm cursor-pointer shrink-0"
-        >
-          Done
-        </button>
+        {/* Camera Behavior Toggles + Done */}
+        <div className="grid grid-cols-3 gap-2 pt-0.5">
+          <button
+            type="button"
+            onClick={() => update('autoFollowCamera', !settings.autoFollowCamera)}
+            className={`px-2 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border cursor-pointer ${
+              settings.autoFollowCamera
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/70'
+                : 'bg-[#162033] text-slate-300 border-slate-700'
+            }`}
+          >
+            Auto-Follow: {settings.autoFollowCamera ? 'On' : 'Off'}
+          </button>
+          <button
+            type="button"
+            onClick={() => update('invertLookY', !settings.invertLookY)}
+            className={`px-2 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border cursor-pointer ${
+              settings.invertLookY
+                ? 'bg-sky-500/20 text-sky-300 border-sky-500/70'
+                : 'bg-[#162033] text-slate-300 border-slate-700'
+            }`}
+          >
+            Invert Look Y: {settings.invertLookY ? 'On' : 'Off'}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-bold text-xs sm:text-sm cursor-pointer"
+          >
+            Done
+          </button>
+        </div>
       </div>
     </div>
   );

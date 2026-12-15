@@ -5,8 +5,12 @@ import {
   applyCharacterSwitchSnapshot,
   applyWeaponReload,
   calculateWeaponDamage,
+  clampCameraPitch,
+  computeCameraRigTargets,
   computeEnemyPolicy,
+  computePlayerMotionParams,
   evaluateModelCompatibility,
+  MultiTouchActionTracker,
   resolveCircleAABBCollision,
 } from './rules';
 import { MISSIONS, WEAPONS, WORLD_BUILDINGS } from './worldData';
@@ -149,4 +153,51 @@ test('model compatibility inspector handles FBX cm scale, procedural fallback, a
   });
   assert.equal(emptyBroken.valid, false);
   assert.equal(emptyBroken.compatibilityStatus, 'incompatible');
+});
+
+test('camera rig targets smoothly adapt across hip, aim, sprint, and crouch', () => {
+  const hip = computeCameraRigTargets({ isAiming: false, isSprinting: false, isCrouching: false });
+  const aim = computeCameraRigTargets({ isAiming: true, isSprinting: false, isCrouching: false });
+  const sprint = computeCameraRigTargets({ isAiming: false, isSprinting: true, isCrouching: false });
+  const crouchAim = computeCameraRigTargets({ isAiming: true, isSprinting: false, isCrouching: true });
+
+  assert.ok(aim.fov < hip.fov && sprint.fov > hip.fov);
+  assert.ok(aim.distance < hip.distance && sprint.distance > hip.distance);
+  assert.ok(crouchAim.pivotHeight < aim.pivotHeight);
+  assert.equal(clampCameraPitch(2.0), 0.95);
+  assert.equal(clampCameraPitch(-2.0), -0.26);
+});
+
+test('crouch lowers movement speed and tightens weapon spread', () => {
+  const stand = computePlayerMotionParams({ isAiming: false, isSprinting: false, isCrouching: false, baseSpread: 0.1 });
+  const crouch = computePlayerMotionParams({ isAiming: false, isSprinting: false, isCrouching: true, baseSpread: 0.1 });
+  const crouchAim = computePlayerMotionParams({ isAiming: true, isSprinting: false, isCrouching: true, baseSpread: 0.1 });
+
+  assert.ok(crouch.maxSpeed < stand.maxSpeed);
+  assert.ok(crouch.spread < stand.spread);
+  assert.ok(crouchAim.spread < crouch.spread);
+});
+
+test('multi-touch action tracker handles simultaneous button presses independently', () => {
+  const tracker = new MultiTouchActionTracker<'joy' | 'look' | 'fire' | 'jump' | 'crouch'>();
+  tracker.press(1, 'joy');
+  tracker.press(2, 'look');
+  tracker.press(3, 'fire');
+  tracker.press(4, 'jump');
+
+  assert.equal(tracker.activeCount(), 4);
+  assert.equal(tracker.hasAction('joy'), true);
+  assert.equal(tracker.hasAction('fire'), true);
+  assert.equal(tracker.hasAction('jump'), true);
+
+  // Releasing jump leaves joystick, look, and fire active
+  assert.equal(tracker.release(4), 'jump');
+  assert.equal(tracker.hasAction('jump'), false);
+  assert.equal(tracker.hasAction('joy'), true);
+  assert.equal(tracker.hasAction('look'), true);
+  assert.equal(tracker.hasAction('fire'), true);
+  assert.equal(tracker.activeCount(), 3);
+
+  tracker.clear();
+  assert.equal(tracker.activeCount(), 0);
 });

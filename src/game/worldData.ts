@@ -1,7 +1,7 @@
 import type { MissionDef, PickupSpawn, WeaponDef, WeaponId, WorldBox, WorldLandmark } from '../types/game';
 
 export const WORLD_RADIUS = 108;
-export const PLAYER_SPAWN = { x: 0, y: 0, z: 18, yaw: 0 };
+export const PLAYER_SPAWN = { x: 0, y: 0, z: 18, yaw: Math.PI };
 
 // Road grid axes (12m wide avenues at -54, 0, +54)
 export const ROAD_COORDS = [-54, 0, 54] as const;

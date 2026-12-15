@@ -45,6 +45,7 @@ const INITIAL_HUD: HudSnapshot = {
   hp: 100,
   maxHp: 100,
   stamina: 100,
+  medkits: 1,
   score: 0,
   kills: 0,
   activeCharacterId: BUILTIN_STARTER_CHARACTERS[0].id,
@@ -53,7 +54,10 @@ const INITIAL_HUD: HudSnapshot = {
   ammoInMag: 12,
   reserveAmmo: 96,
   isReloading: false,
+  reloadProgress: 0,
   isAiming: false,
+  isCrouching: false,
+  isSprinting: false,
   weapons: [{ id: 'pulse_pistol', ammoInMag: 12, reserveAmmo: 96, unlocked: true }],
   nearbyPickupLabel: null,
   activeMissionId: MISSIONS[0].id,
@@ -329,15 +333,18 @@ export default function App() {
           settings={settings}
           onJoystickMove={(x, y) => engineRef.current?.setJoystick(x, y)}
           onCameraSwipe={(dx, dy) => engineRef.current?.addCameraLookDelta(dx, dy)}
+          onRecenterCamera={() => engineRef.current?.recenterCamera()}
           onShootStart={() => engineRef.current?.setTouchShoot(true)}
           onShootEnd={() => {
             engineRef.current?.setTouchShoot(false);
             engineRef.current?.setMouseShoot(false);
           }}
           onToggleAim={(active) => engineRef.current?.setAiming(active)}
+          onToggleCrouch={(active) => engineRef.current?.setCrouching(active)}
           onJump={() => engineRef.current?.triggerJump()}
           onToggleSprint={(active) => engineRef.current?.setSprinting(active)}
           onReload={() => engineRef.current?.triggerReload()}
+          onUseMedkit={() => engineRef.current?.useMedkit()}
           onCycleWeapon={() => engineRef.current?.cycleWeapon()}
           onInteract={() => engineRef.current?.triggerInteract()}
           onOpenCharWheel={() => setWheelOpen(true)}
